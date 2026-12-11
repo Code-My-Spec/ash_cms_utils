@@ -28,12 +28,19 @@ defmodule AshCmsUtils.Project do
 
   Options: `:web_namespace`, the module the app's web layer lives under
   (default `<App>Web`, as `phx.new` names it).
+
+  Modules compiled from `test/` (the test support the test env compiles) are
+  left out: test setup may do what the app must not, `authorize?: false`
+  among it.
   """
   @spec load(atom(), keyword()) :: t()
   def load(app, opts \\ []) do
     _ = Application.load(app)
-    modules = Application.spec(app, :modules) || []
-    Enum.each(modules, &Code.ensure_loaded/1)
+
+    modules =
+      (Application.spec(app, :modules) || [])
+      |> Enum.filter(&Code.ensure_loaded?/1)
+      |> Enum.reject(&String.starts_with?(source(&1) || "", "test/"))
 
     configured = Application.get_env(app, :ash_domains, [])
     domains = Enum.filter(modules, &domain?/1)
